@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Desafío While Master · Consigna</title>
+<style>
+  /* ============================================================
+     TOKENS
+     Estética de "tablero de misiones": tarjetas tipo sticker,
+     ligeramente rotadas, colores saturados por misión.
+     Sin fragmentos de código ni explicaciones de estructura:
+     esto es la consigna para entregar a los equipos.
+     ============================================================ */
+  :root{
+    --bg:            #FBF8FF;
+    --surface:       #FFFFFF;
+    --ink:           #221B3A;
+    --ink-soft:      #6B6486;
+
+    --violeta:       #7C4DFF;
+    --violeta-soft:  #F1EBFF;
+    --teal:          #00C2A8;
+    --teal-soft:     #DFFAF5;
+    --coral:         #FF6B4A;
+    --coral-soft:    #FFE9E0;
+    --ambar:         #FFB300;
+    --ambar-soft:    #FFF4D6;
+    --rosa:          #FF4FA3;
+
+    --sans: system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+    --radius: 20px;
+    --shadow: 0 10px 26px -12px rgba(34,27,58,0.22);
+  }
+
+  *{ box-sizing:border-box; }
+
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 8px 8px, #EDE6FF 2px, transparent 2px) 0 0/28px 28px,
+      var(--bg);
+    color:var(--ink);
+    font-family:var(--sans);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  .page-wrap{ max-width:960px; margin:0 auto; padding:30px 20px 60px; }
+
+  h1,h2,h3{ margin:0; }
+
+  /* ============================================================
+     HERO
+     ============================================================ */
+  .hero{
+    position:relative;
+    background:linear-gradient(135deg,var(--violeta),var(--rosa));
+    border-radius:28px;
+    box-shadow:var(--shadow);
+    padding:38px 32px 30px;
+    color:#fff;
+    overflow:hidden;
+    margin-bottom:30px;
+    text-align:center;
+  }
+  .hero::before, .hero::after{
+    content:"⭐";
+    position:absolute;
+    font-size:26px;
+    opacity:0.55;
+  }
+  .hero::before{ top:18px; left:26px; transform:rotate(-15deg); }
+  .hero::after{ bottom:16px; right:30px; transform:rotate(20deg); }
+
+  .hero .tape{
+    display:inline-block;
+    background:rgba(255,255,255,0.22);
+    border:1px dashed rgba(255,255,255,0.6);
+    font-size:13px;
+    font-weight:700;
+    letter-spacing:0.08em;
+    padding:6px 16px;
+    border-radius:999px;
+    margin-bottom:16px;
+  }
+
+  .hero h1{
+    font-size:clamp(30px,6vw,50px);
+    font-weight:900;
+    letter-spacing:-0.01em;
+    text-shadow:0 4px 0 rgba(0,0,0,0.12);
+    margin-bottom:10px;
+  }
+  .hero h1 .emoji{ display:inline-block; transform:rotate(-8deg); }
+
+  .hero .subtitle{
+    font-size:17px;
+    font-weight:600;
+    opacity:0.95;
+    max-width:480px;
+    margin:0 auto 24px;
+  }
+
+  .badges{ display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:6px; }
+  .badge{
+    font-size:13px;
+    font-weight:700;
+    background:rgba(255,255,255,0.22);
+    padding:7px 14px;
+    border-radius:999px;
+  }
+
+  /* ============================================================
+     SECCIONES GENERALES
+     ============================================================ */
+  section{ margin-bottom:38px; }
+
+  .section-head{ margin-bottom:18px; text-align:center; }
+  .section-head h2{
+    display:inline-block;
+    font-size:23px;
+    font-weight:900;
+    background:var(--surface);
+    padding:9px 24px;
+    border-radius:999px;
+    box-shadow:var(--shadow);
+  }
+
+  /* ---------- Objetivos ---------- */
+  .objetivos-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+    gap:14px;
+  }
+  .obj-card{
+    background:var(--surface);
+    border-radius:16px;
+    padding:16px 18px;
+    display:flex;
+    gap:12px;
+    align-items:flex-start;
+    box-shadow:var(--shadow);
+  }
+  .obj-card:nth-child(odd){ transform:rotate(-1.2deg); }
+  .obj-card:nth-child(even){ transform:rotate(1.2deg); }
+  .obj-card .icon{ font-size:22px; line-height:1; }
+  .obj-card label{ font-size:14.5px; font-weight:600; cursor:pointer; }
+  .obj-card input[type="checkbox"]{ display:none; }
+  .obj-card input[type="checkbox"]:checked + label{
+    color:var(--ink-soft);
+    text-decoration:line-through;
+  }
+
+  /* ---------- Organización ---------- */
+  .org-row{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:14px;
+  }
+  .org-card{
+    background:var(--surface);
+    border-radius:16px;
+    padding:18px 20px;
+    box-shadow:var(--shadow);
+    text-align:center;
+  }
+  .org-card .icon{ font-size:28px; }
+  .org-card .label{
+    font-size:12.5px;
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    color:var(--ink-soft);
+    font-weight:800;
+    margin:8px 0 4px;
+  }
+  .org-card .value{ font-size:15px; font-weight:700; }
+
+  /* ============================================================
+     CAMINO DE MISIONES
+     ============================================================ */
+  .misiones-intro{
+    text-align:center;
+    color:var(--ink-soft);
+    font-size:15px;
+    max-width:560px;
+    margin:0 auto 26px;
+    font-weight:600;
+  }
+
+  .timeline{ position:relative; padding-left:58px; }
+  .timeline::before{
+    content:"";
+    position:absolute;
+    left:24px; top:6px; bottom:6px;
+    width:5px;
+    border-radius:4px;
+    background-image:linear-gradient(var(--violeta) 60%, transparent 0);
+    background-size:5px 16px;
+    background-repeat:repeat-y;
+  }
+
+  .mision{
+    position:relative;
+    background:var(--surface);
+    border-radius:var(--radius);
+    padding:22px 24px 24px;
+    margin-bottom:24px;
+    box-shadow:var(--shadow);
+  }
+  .mision:nth-child(odd){ transform:rotate(-0.6deg); }
+  .mision:nth-child(even){ transform:rotate(0.6deg); }
+
+  .mision-node{
+    position:absolute;
+    left:-58px; top:18px;
+    width:48px; height:48px;
+    border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-weight:900; font-size:19px; color:#fff;
+    border:5px solid var(--bg);
+    box-shadow:0 4px 10px -2px rgba(0,0,0,0.25);
+  }
+  .mision[data-c="violeta"] .mision-node{ background:var(--violeta); }
+  .mision[data-c="teal"]    .mision-node{ background:var(--teal); }
+  .mision[data-c="coral"]   .mision-node{ background:var(--coral); }
+  .mision[data-c="ambar"]   .mision-node{ background:var(--ambar); }
+
+  .mision-tag{
+    display:inline-block;
+    font-size:11.5px;
+    font-weight:800;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    padding:4px 12px;
+    border-radius:999px;
+    margin-bottom:8px;
+  }
+  .mision[data-c="violeta"] .mision-tag{ background:var(--violeta-soft); color:var(--violeta); }
+  .mision[data-c="teal"]    .mision-tag{ background:var(--teal-soft); color:var(--teal); }
+  .mision[data-c="coral"]   .mision-tag{ background:var(--coral-soft); color:var(--coral); }
+  .mision[data-c="ambar"]   .mision-tag{ background:var(--ambar-soft); color:#8A6100; }
+
+  .mision h3{ font-size:20px; font-weight:900; margin-bottom:8px; }
+  .mision p.desc{ color:var(--ink-soft); font-size:14.5px; font-weight:600; margin:0 0 16px; }
+
+  /* Misión 1 · preguntas */
+  .preguntas-list{
+    list-style:none; margin:0; padding:0;
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+    gap:10px;
+  }
+  .preguntas-list li{
+    background:var(--violeta-soft);
+    border-radius:12px;
+    padding:11px 14px;
+    font-size:14px;
+    font-weight:600;
+    display:flex; gap:8px;
+  }
+  .preguntas-list li::before{ content:"🔎"; flex-shrink:0; }
+
+  /* Misión 2 · diapositivas */
+  .slides-row{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:10px;
+  }
+  .slide-chip{
+    background:var(--teal-soft);
+    border-radius:12px;
+    padding:12px 12px;
+    font-size:13px;
+    font-weight:600;
+  }
+  .slide-chip .num{
+    display:inline-block;
+    font-weight:900;
+    color:var(--teal);
+    font-size:15px;
+    margin-bottom:4px;
+  }
+
+  /* Misión 3 · ideas */
+  .ideas-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:10px;
+  }
+  .idea-card{
+    background:var(--coral-soft);
+    border-radius:12px;
+    padding:12px 14px;
+    font-size:14px;
+    font-weight:600;
+    display:flex; align-items:center; gap:10px;
+  }
+  .idea-card .icon{ font-size:19px; }
+  .idea-card.custom{
+    background:transparent;
+    border:2px dashed #F5B7A3;
+    color:var(--ink-soft);
+    justify-content:center;
+    font-style:italic;
+    font-weight:600;
+  }
+
+  /* Misión 4 · intercambio */
+  .swap-visual{
+    display:flex; align-items:center; justify-content:center; gap:16px;
+    background:var(--ambar-soft);
+    border-radius:14px;
+    padding:20px;
+    margin-bottom:14px;
+    flex-wrap:wrap;
+  }
+  .swap-team{
+    background:#fff;
+    border-radius:12px;
+    padding:10px 20px;
+    font-weight:800;
+    font-size:14px;
+    box-shadow:0 3px 8px -3px rgba(0,0,0,0.18);
+  }
+  .swap-arrow{ font-size:24px; }
+  .devolucion-note{
+    font-size:14px;
+    font-weight:600;
+    background:#fff;
+    border-left:5px solid var(--ambar);
+    padding:10px 14px;
+    border-radius:0 10px 10px 0;
+  }
+
+  /* ---------- Meta / cierre ---------- */
+  .meta-banner{
+    text-align:center;
+    background:linear-gradient(135deg,var(--teal),var(--violeta));
+    color:#fff;
+    border-radius:20px;
+    padding:24px;
+    font-size:16px;
+    font-weight:800;
+    box-shadow:var(--shadow);
+  }
+  .meta-banner .flag{ font-size:30px; display:block; margin-bottom:8px; }
+
+  /* ---------- Footer ---------- */
+  footer{ margin-top:36px; text-align:center; color:var(--ink-soft); font-size:13px; }
+
+  @media (max-width:520px){
+    .timeline{ padding-left:48px; }
+    .timeline::before{ left:19px; }
+    .mision-node{ left:-48px; width:40px; height:40px; font-size:16px; }
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- ============================================================
+       HERO
+       ============================================================ -->
+  <header class="hero">
+    <span class="tape">🎮 CONSIGNA DE EQUIPO</span>
+    <h1><span class="emoji">🏆</span> Desafío While Master</h1>
+    <p class="subtitle">Aprendemos el while enseñando a otros. ¡A investigar, presentar y crear un reto para otro equipo!</p>
+
+    <div class="badges">
+      <span class="badge">📘 Programación 1</span>
+      <span class="badge">⏳ 2 clases</span>
+      <span class="badge">👥 Equipos de 3 o 4</span>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ============================================================
+         OBJETIVOS
+         ============================================================ -->
+    <section id="objetivos">
+      <div class="section-head"><h2>🎯 ¿Qué van a lograr?</h2></div>
+      <div class="objetivos-grid">
+        <div class="obj-card">
+          <span class="icon">🔁</span>
+          <div><input type="checkbox" id="o1"><label for="o1">Comprender cómo funciona el ciclo while.</label></div>
+        </div>
+        <div class="obj-card">
+          <span class="icon">🧩</span>
+          <div><input type="checkbox" id="o2"><label for="o2">Identificar sus partes principales.</label></div>
+        </div>
+        <div class="obj-card">
+          <span class="icon">🗣️</span>
+          <div><input type="checkbox" id="o3"><label for="o3">Explicar un código con while.</label></div>
+        </div>
+        <div class="obj-card">
+          <span class="icon">🛠️</span>
+          <div><input type="checkbox" id="o4"><label for="o4">Crear una actividad propia usando while.</label></div>
+        </div>
+        <div class="obj-card">
+          <span class="icon">🤝</span>
+          <div><input type="checkbox" id="o5"><label for="o5">Trabajar en equipo y comunicar ideas.</label></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         ORGANIZACIÓN
+         ============================================================ -->
+    <section id="organizacion">
+      <div class="section-head"><h2>🗂️ Cómo se organizan</h2></div>
+      <div class="org-row">
+        <div class="org-card">
+          <span class="icon">👥</span>
+          <div class="label">Equipos</div>
+          <div class="value">3 o 4 estudiantes</div>
+        </div>
+        <div class="org-card">
+          <span class="icon">⏳</span>
+          <div class="label">Duración</div>
+          <div class="value">2 clases</div>
+        </div>
+        <div class="org-card">
+          <span class="icon">🎨</span>
+          <div class="label">Herramientas</div>
+          <div class="value">Canva, PowerPoint, Google Slides o similar</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         MISIONES
+         ============================================================ -->
+    <section id="misiones">
+      <div class="section-head"><h2>🕹️ El desafío en 4 misiones</h2></div>
+      <p class="misiones-intro">Recorran las misiones en orden. Al llegar a la última, le entregan su reto a otro equipo... ¡y resuelven el de ellos!</p>
+
+      <div class="timeline">
+
+        <!-- MISIÓN 1 -->
+        <article class="mision" data-c="violeta">
+          <span class="mision-node">1</span>
+          <span class="mision-tag">Misión 1</span>
+          <h3>🔍 Investigar y comprender</h3>
+          <p class="desc">En equipo, busquen las respuestas a estas preguntas antes de armar la presentación:</p>
+          <ul class="preguntas-list">
+            <li>¿Qué es un ciclo while?</li>
+            <li>¿Para qué sirve?</li>
+            <li>¿Cuándo conviene usarlo?</li>
+            <li>¿Qué partes tiene?</li>
+            <li>¿Qué pasa si la condición nunca cambia?</li>
+            <li>¿Qué diferencia tiene con un if?</li>
+          </ul>
+        </article>
+
+        <!-- MISIÓN 2 -->
+        <article class="mision" data-c="teal">
+          <span class="mision-node">2</span>
+          <span class="mision-tag">Misión 2</span>
+          <h3>🎤 Crear una presentación</h3>
+          <p class="desc">Armen entre <strong>5 y 7 diapositivas</strong> con esta estructura:</p>
+          <div class="slides-row">
+            <div class="slide-chip"><span class="num">1</span><br>Título y nombre del equipo</div>
+            <div class="slide-chip"><span class="num">2</span><br>Qué es while, explicado fácil</div>
+            <div class="slide-chip"><span class="num">3</span><br>Diagrama de funcionamiento</div>
+            <div class="slide-chip"><span class="num">4</span><br>Código explicado línea por línea</div>
+            <div class="slide-chip"><span class="num">5</span><br>Errores comunes</div>
+            <div class="slide-chip"><span class="num">6</span><br>Su actividad para otro equipo</div>
+            <div class="slide-chip"><span class="num">7</span><br>Pregunta final para la clase</div>
+          </div>
+        </article>
+
+        <!-- MISIÓN 3 -->
+        <article class="mision" data-c="coral">
+          <span class="mision-node">3</span>
+          <span class="mision-tag">Misión 3</span>
+          <h3>🎮 Crear un reto</h3>
+          <p class="desc">Inventen una consigna con while para que <strong>otro equipo la resuelva</strong>. Algunas ideas:</p>
+          <div class="ideas-grid">
+            <div class="idea-card"><span class="icon">🔐</span>Pedir contraseña hasta acertarla</div>
+            <div class="idea-card"><span class="icon">🎯</span>Adivinar un número</div>
+            <div class="idea-card"><span class="icon">📋</span>Menú que se repite hasta salir</div>
+            <div class="idea-card"><span class="icon">🎂</span>Pedir edades hasta ingresar una negativa</div>
+            <div class="idea-card"><span class="icon">➕</span>Contar números positivos</div>
+            <div class="idea-card"><span class="icon">📊</span>Calcular promedio de varios valores</div>
+            <div class="idea-card custom">...o inventen la suya propia</div>
+          </div>
+        </article>
+
+        <!-- MISIÓN 4 -->
+        <article class="mision" data-c="ambar">
+          <span class="mision-node">4</span>
+          <span class="mision-tag">Misión 4</span>
+          <h3>🔄 Intercambio entre equipos</h3>
+          <p class="desc">Resuelven el reto de otro equipo y le dejan una devolución.</p>
+          <div class="swap-visual">
+            <span class="swap-team">Equipo A</span>
+            <span class="swap-arrow">⇄</span>
+            <span class="swap-team">Equipo B</span>
+          </div>
+          <div class="devolucion-note">
+            💬 <strong>Devolución:</strong> ¿se entendía la consigna? ¿estaba buena para resolver con while? ¿qué mejorarían?
+          </div>
+        </article>
+
+      </div>
+
+      <div class="meta-banner">
+        <span class="flag">🏁</span>
+        ¡Misión cumplida! Ahora resuelvan el reto que les tocó y compartan su devolución con el otro equipo.
+      </div>
+
+    </section>
+
+  </main>
+
+  <footer>
+    <p>Desafío While Master · Programación 1</p>
+    <p>Prof. Bruno Silva</p>
+  </footer>
+
+</div>
+</body>
+</html>
